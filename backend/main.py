@@ -42,9 +42,23 @@ app = FastAPI(
 # CORS CONFIGURATION
 # ==========================================
 
+# Local frontend works by default.
+# Add your deployed frontend URL to CORS_ORIGINS on Render.
+
+cors_origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173"
+).split(",")
+
+cors_origins = [
+    origin.strip().rstrip("/")
+    for origin in cors_origins
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -116,12 +130,10 @@ def health():
 @app.get("/api/system-stats")
 def system_stats(current_user=Depends(get_current_user)):
 
-    disk_path = os.getenv("SystemDrive", "C:") + "\\"
-
     return {
         "cpu_usage": psutil.cpu_percent(interval=1),
         "memory_usage": psutil.virtual_memory().percent,
-        "disk_usage": psutil.disk_usage(disk_path).percent,
+        "disk_usage": psutil.disk_usage("/").percent,
         "platform": platform.system(),
         "processor": platform.processor()
     }
@@ -185,11 +197,9 @@ async def upload_logs(
 @app.get("/api/anomaly-detection")
 def anomaly_detection(current_user=Depends(get_current_user)):
 
-    disk_path = os.getenv("SystemDrive", "C:") + "\\"
-
     cpu = psutil.cpu_percent(interval=1)
     memory = psutil.virtual_memory().percent
-    disk = psutil.disk_usage(disk_path).percent
+    disk = psutil.disk_usage("/").percent
 
     result = detect_anomaly(
         cpu_usage=cpu,
@@ -207,11 +217,9 @@ def anomaly_detection(current_user=Depends(get_current_user)):
 @app.get("/api/troubleshooting")
 def troubleshooting(current_user=Depends(get_current_user)):
 
-    disk_path = os.getenv("SystemDrive", "C:") + "\\"
-
     cpu = psutil.cpu_percent(interval=1)
     memory = psutil.virtual_memory().percent
-    disk = psutil.disk_usage(disk_path).percent
+    disk = psutil.disk_usage("/").percent
 
     result = generate_recommendations(
         cpu=cpu,
@@ -223,7 +231,7 @@ def troubleshooting(current_user=Depends(get_current_user)):
 
 
 # ==========================================
-# AI LOG ANALYSIS - LLAMA 3.2
+# AI LOG ANALYSIS
 # ==========================================
 
 @app.post("/api/ai-log-analysis")
@@ -292,7 +300,13 @@ SYSTEM LOGS:
 {log_text[:12000]}
 """
 
-    ai_result = generate_ai_response(prompt)
+    try:
+        ai_result = generate_ai_response(prompt)
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="AI analysis is temporarily unavailable. Please try again later."
+        )
 
     history = save_analysis(
         db=db,
@@ -305,7 +319,6 @@ SYSTEM LOGS:
     return {
         "filename": file.filename,
         "status": "AI analysis completed",
-        "model": "llama3.2",
         "analysis": ai_result,
         "history_id": history.id
     }
