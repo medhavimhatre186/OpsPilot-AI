@@ -1,0 +1,23 @@
+
+fastapi
+uvicorn[standard]
+python-multipart
+
+# System monitoring
+psutil
+
+# Data processing and machine learning
+numpy
+pandas
+scikit-learn
+
+# AI integration
+requests
+
+# Authentication and security
+sqlalchemy
+pwdlib[argon2]
+PyJWT
+email-validator
+aiosmtplib
+python-dotenv
