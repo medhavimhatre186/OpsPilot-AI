@@ -10,7 +10,7 @@ import {
   Activity
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 function Troubleshooting({ token }) {
   const [data, setData] = useState(null);
@@ -244,3 +244,4 @@ function Troubleshooting({ token }) {
 }
 
 export default Troubleshooting;
+

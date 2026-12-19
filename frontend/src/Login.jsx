@@ -14,7 +14,7 @@ import {
   KeyRound
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 function Login({ onLogin }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -452,3 +452,4 @@ function Login({ onLogin }) {
 }
 
 export default Login;
+

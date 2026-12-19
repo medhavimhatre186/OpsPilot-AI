@@ -13,7 +13,7 @@ import {
   AlertCircle
 } from "lucide-react";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 function AnalysisHistory({ token }) {
   const [history, setHistory] = useState([]);
@@ -272,3 +272,4 @@ function AnalysisHistory({ token }) {
 }
 
 export default AnalysisHistory;
+
