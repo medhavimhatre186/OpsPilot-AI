@@ -42,9 +42,6 @@ app = FastAPI(
 # CORS CONFIGURATION
 # ==========================================
 
-# Local frontend works by default.
-# Add your deployed frontend URL to CORS_ORIGINS on Render.
-
 cors_origins = os.getenv(
     "CORS_ORIGINS",
     "http://localhost:5173"
@@ -56,6 +53,12 @@ cors_origins = [
     if origin.strip()
 ]
 
+# Explicitly allow deployed frontend
+frontend_origin = "https://opspilot-ai-frontend-two.vercel.app"
+
+if frontend_origin not in cors_origins:
+    cors_origins.append(frontend_origin)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -63,7 +66,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # ==========================================
 # REGISTER ROUTERS
