@@ -2,7 +2,7 @@
 import os
 import requests
 
-# Select AI provider: ollama (local) or openai (cloud)
+# Select provider: ollama (local) or gemini (cloud)
 AI_PROVIDER = os.getenv("AI_PROVIDER", "ollama").lower()
 
 # Local Ollama configuration
@@ -11,23 +11,36 @@ OLLAMA_URL = os.getenv(
     "http://localhost:11434/api/generate"
 )
 
-MODEL_NAME = os.getenv("AI_MODEL", "llama3.2:latest")
+OLLAMA_MODEL = os.getenv(
+    "OLLAMA_MODEL",
+    "llama3.2:latest"
+)
+
+# Google Gemini configuration
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+GEMINI_MODEL = os.getenv(
+    "GEMINI_MODEL",
+    "gemini-2.5-flash"
+)
+
+GEMINI_URL = (
+    f"https://generativelanguage.googleapis.com/v1beta/"
+    f"models/{GEMINI_MODEL}:generateContent"
+)
 
 
 def generate_ai_response(prompt):
 
     try:
 
-        # =================================
         # LOCAL OLLAMA
-        # =================================
-
         if AI_PROVIDER == "ollama":
 
             response = requests.post(
                 OLLAMA_URL,
                 json={
-                    "model": MODEL_NAME,
+                    "model": OLLAMA_MODEL,
                     "prompt": prompt,
                     "stream": False
                 },
@@ -43,42 +56,31 @@ def generate_ai_response(prompt):
                 "AI could not generate a response."
             )
 
-        # =================================
-        # CLOUD OPENAI-COMPATIBLE API
-        # =================================
+        # CLOUD GEMINI
+        elif AI_PROVIDER == "gemini":
 
-        elif AI_PROVIDER == "openai":
-
-            api_key = os.getenv("AI_API_KEY")
-
-            if not api_key:
-                raise RuntimeError("AI_API_KEY is not configured.")
-
-            base_url = os.getenv(
-                "AI_BASE_URL",
-                "https://api.openai.com/v1"
-            )
-
-            model = os.getenv(
-                "AI_MODEL",
-                "gpt-4o-mini"
-            )
+            if not GEMINI_API_KEY:
+                raise RuntimeError(
+                    "GEMINI_API_KEY is not configured."
+                )
 
             response = requests.post(
-                f"{base_url.rstrip('/')}/chat/completions",
+                GEMINI_URL,
                 headers={
-                    "Authorization": f"Bearer {api_key}",
+                    "x-goog-api-key": GEMINI_API_KEY,
                     "Content-Type": "application/json"
                 },
                 json={
-                    "model": model,
-                    "messages": [
+                    "contents": [
                         {
-                            "role": "user",
-                            "content": prompt
+                            "parts": [
+                                {"text": prompt}
+                            ]
                         }
                     ],
-                    "temperature": 0.3
+                    "generationConfig": {
+                        "temperature": 0.3
+                    }
                 },
                 timeout=120
             )
@@ -87,7 +89,29 @@ def generate_ai_response(prompt):
 
             result = response.json()
 
-            return result["choices"][0]["message"]["content"]
+            candidates = result.get("candidates", [])
+
+            if not candidates:
+                raise RuntimeError(
+                    "Gemini did not return a response."
+                )
+
+            parts = candidates[0].get(
+                "content", {}
+            ).get("parts", [])
+
+            answer = "\n".join(
+                part["text"]
+                for part in parts
+                if "text" in part
+            )
+
+            if not answer:
+                raise RuntimeError(
+                    "Gemini returned an empty response."
+                )
+
+            return answer
 
         else:
             raise ValueError(
@@ -98,4 +122,6 @@ def generate_ai_response(prompt):
         raise RuntimeError("AI response timed out.")
 
     except requests.exceptions.RequestException as error:
-        raise RuntimeError(f"AI service error: {error}")
+        raise RuntimeError(
+            f"AI service error: {error}"
+        )
